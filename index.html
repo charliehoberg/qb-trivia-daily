@@ -139,7 +139,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .banner .lab{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;opacity:.9}
 .banner .big{font-family:Georgia,serif;font-size:38px;line-height:1.05;text-transform:uppercase;margin:6px 0 10px}
 .banner p{margin:0;font-size:16px;font-weight:600}
-.banner .x{display:block;font-size:13px;font-weight:400;opacity:.9;margin-top:6px}
+.banner .x{display:block;font-size:14px;font-weight:400;opacity:.95;margin-top:8px}
 .sc .next-in{font-family:Georgia,serif;font-size:18px;margin:4px 0 14px}
 .sc .next-in b{font-variant-numeric:tabular-nums}
 .sc textarea{width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
@@ -353,10 +353,19 @@ function renderCard(){
   $('scTotal').textContent=tot; $('scMax').textContent=' / '+max; $('scFoot').textContent=tot+' / '+max;
   $('scEmoji').textContent=emojis();
   $('legend').textContent=EMOJI.ace+' the pin (100)   '+EMOJI.tap+' 90-99   '+EMOJI.green+' 1-89   '+EMOJI.water+' not on the board';
-  $('bnLab').textContent='The pin on all '+n+' holes';
-  var burn=$('bnBurn');
-  burn.textContent=tot===max?'You typed Justin Herbert '+n+' times and scored a perfect '+max+'. You get it.':'If you had just typed "Justin Herbert" '+n+' times in a row, you would have scored '+max+' out of '+max+'. You scored '+tot+'.';
-  burn.appendChild(el('span','x',n+' questions about the worst of the worst. Number one on every board.'));
+  $('bnLab').textContent='The answer to all '+n+'. Obviously.';
+  var burn=$('bnBurn'), missed=0;
+  res.forEach(function(r){ if(r.k!==-2) missed++; });
+  var line, kicker;
+  if(missed===0){ line='You typed Justin Herbert '+n+' times and scored a perfect '+max+'.'; kicker='The only functioning brain in the group chat.'; }
+  else {
+    line='What the fuck are you doing? It was Justin Herbert. It was Justin Herbert every single time. You had '+n+' chances to type one name and whiffed on '+missed+' of them.';
+    if(missed===n) kicker='Zero for '+n+'. You absolute dumbass. A golden retriever picks him at least once by accident.';
+    else if(missed>=n-2) kicker='How many times does the same guy have to be the answer before it clicks? You are so unbelievably stupid.';
+    else kicker='You figured it out and STILL talked yourself out of it. Somehow that is dumber.';
+    kicker+=' Type "Justin Herbert" '+n+' times and it is '+max+' out of '+max+'. You scored '+tot+'.';
+  }
+  burn.textContent=line; burn.appendChild(el('span','x',kicker));
   var tb=$('scRows'); tb.textContent='';
   res.forEach(function(r,i){
     var tr=el('tr');
