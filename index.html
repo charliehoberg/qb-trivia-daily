@@ -14,7 +14,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Guess the quarterback. Closest to the pin wins. New puzzle every day.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M12 4v26' stroke='%231f5a40' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M13 5l14 5-14 6z' fill='%23b5362b'/%3E%3C/svg%3E">
-<meta name="claude:search" content="QB Trivia Daily is a phone-first daily NFL quarterback trivia game styled like a golf scorecard. Every day there is one puzzle of five stat questions, resetting at midnight Pacific; you type a quarterback, get a closest-to-the-pin score out of 100 and see the leaderboard for that stat. Ends with a shareable emoji scorecard out of 500, like a Wordle-style daily sports quiz.">
+<meta name="claude:search" content="QB Trivia Daily is a phone-first daily NFL quarterback trivia game styled like a golf scorecard. Every day there is one puzzle of five stat questions, resetting at midnight Pacific; you get 30 seconds on a play clock to type a quarterback, then get a closest-to-the-pin score out of 100 and see the leaderboard for that stat. Ends with a shareable emoji scorecard out of 500, like a Wordle-style daily sports quiz.">
 <style>
 :root{--bg:#f3efe2;--card:#fffdf6;--ink:#1c2b22;--muted:#5f6b62;--green:#1f5a40;--accent:#1f5a40;--on-green:#fffdf6;--line:#d9d3bf;--red:#b5362b;--gold:#8a6a12;--wash:#ebe6d3}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1d17;--card:#172b23;--ink:#eef0e6;--muted:#a3b0a6;--green:#2f7a58;--accent:#7fd0a6;--on-green:#f4f7ef;--line:#2c4539;--red:#ef7b6c;--gold:#e0b84a;--wash:#1e352b}}
@@ -61,11 +61,38 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sug li{padding:11px 10px;border-radius:7px;cursor:pointer}
 .sug li.on,.sug li:active{background:var(--wash)}
 .hint{margin:8px 0 0}
+.clock{display:flex;align-items:center;gap:14px;margin:0 0 12px;padding:9px 12px;border-radius:10px;background:#0a0a0a;border:1px solid #2b2b2b;box-shadow:inset 0 0 18px rgba(255,40,25,.10)}
+.clock .side{flex:1;min-width:0}
+.clock .lab{display:block;color:#ff5a4d;font-size:11px;letter-spacing:1.8px;text-transform:uppercase;font-weight:700;margin-bottom:7px}
+.clock .bar{height:6px;background:#2a0907;border-radius:4px;overflow:hidden}
+.clock .bar i{display:block;height:100%;width:100%;background:#ff2a1a;box-shadow:0 0 8px #ff2a1a}
+.clock .digits{display:flex;gap:7px}
+.clock svg{width:28px;height:46px;display:block}
+.seg{fill:#3a0d0a}
+.seg.on{fill:#ff2a1a;filter:drop-shadow(0 0 3px #ff2a1a)}
+.clock.low .digits{animation:blink .5s steps(2,start) infinite}
+@keyframes blink{to{opacity:.35}}
+.intro p{margin:0 0 10px}
+.intro ul{margin:0 0 16px;padding-left:20px}
+.intro li{margin:4px 0}
 </style>
 <main class="card" id="game" aria-live="polite">
   <div class="hole-head"><b id="holeNo">Hole 1</b><span class="small" id="dayName">Today's puzzle</span></div>
+  <div class="intro" id="intro" hidden>
+    <p class="q">Five questions. Name the quarterback.</p>
+    <ul>
+      <li>One guess per hole. Closest to the pin scores up to 100.</li>
+      <li>You are on a <b>30-second play clock</b>. If it hits zero, that is a delay of game and a zero.</li>
+      <li>One round per day. No mulligans.</li>
+    </ul>
+    <button class="next" id="start" type="button" style="margin-top:0">Tee off</button>
+  </div>
   <p class="q" id="q">Loading today's quarterbacks...</p>
   <p class="tease small" id="tease"></p>
+  <div class="clock" id="clock" hidden role="timer" aria-label="Play clock">
+    <div class="side"><span class="lab">Play clock</span><div class="bar"><i id="clockBar"></i></div></div>
+    <div class="digits" id="digits" aria-hidden="true"></div>
+  </div>
   <form class="guess" id="form" autocomplete="off">
     <div class="field">
       <input id="guess" placeholder="Start typing a name" aria-label="Your guess" enterkeyhint="go" autocapitalize="words" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list">
@@ -73,7 +100,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     </div>
     <button type="submit">Guess</button>
   </form>
-  <p class="hint small" id="hint">One shot per hole. 100 is the pin.</p>
+  <p class="hint small" id="hint">One shot per hole. 100 is the pin. Beat the play clock.</p>
 
 <style>
 .shot{margin:16px 0 0;padding:14px;border-radius:12px;background:var(--wash)}
@@ -281,6 +308,7 @@ function save(){
 }
 var state = load();
 if(state.date!==TODAY || !Array.isArray(state.res)) state={date:TODAY,res:[],p:null};
+if(state.res.length>0) state.s=1;
 var RETURNING = state.res.length>=TOTAL && state.p==null;
 
 function norm(s){return String(s).toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();}
@@ -303,17 +331,60 @@ var EMOJI={ace:'⛳',tap:'🔥',green:'😐',water:'💩'}; // pin flag, fire, m
 var SITE='https://qb-trivia-daily.vercel.app';
 var WATER=['Not on the board. Not even on the same golf course.','Not on the board. That ball is gone.','Not on the board. A bold guess, and a wrong one.'];
 
+// ---- 30-second play clock, drawn as a red seven-segment scoreboard ----
+var PLAY_MS = 30000, clockTimer = null;
+var SEGS = {a:'14,4 46,4 52,10 46,16 14,16 8,10', b:'52,12 58,18 58,42 52,48 46,42 46,18', c:'52,52 58,58 58,82 52,88 46,82 46,58', d:'14,84 46,84 52,90 46,96 14,96 8,90', e:'8,52 14,58 14,82 8,88 2,82 2,58', f:'8,12 14,18 14,42 8,48 2,42 2,18', g:'14,44 46,44 52,50 46,56 14,56 8,50'};
+var DIGIT = ['abcdef','bc','abged','abgcd','fgbc','afgcd','afgedc','abc','abcdefg','abcdfg'];
+function buildDigits(){
+  var box=$('digits'); if(box.firstChild) return;
+  for(var i=0;i<2;i++){
+    var svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 60 100');
+    for(var k in SEGS){ var pg=document.createElementNS('http://www.w3.org/2000/svg','polygon'); pg.setAttribute('points',SEGS[k]); pg.setAttribute('class','seg'); pg.setAttribute('data-s',k); svg.appendChild(pg); }
+    box.appendChild(svg);
+  }
+}
+function drawClock(sec,frac){
+  buildDigits();
+  var ds=[Math.floor(sec/10)%10, sec%10], svgs=$('digits').children;
+  for(var i=0;i<2;i++){ var on=DIGIT[ds[i]], ps=svgs[i].children; for(var j=0;j<ps.length;j++) ps[j].setAttribute('class','seg'+(on.indexOf(ps[j].getAttribute('data-s'))>-1?' on':'')); }
+  $('clockBar').style.width=Math.max(0,Math.min(100,frac*100))+'%';
+  $('clock').className='clock'+(sec<=10?' low':'');
+  $('clock').setAttribute('aria-label','Play clock: '+sec+' seconds');
+}
+function stopClock(){ if(clockTimer){ clearInterval(clockTimer); clockTimer=null; } $('clock').hidden=true; }
+function clockTick(){
+  var left=state.d-Date.now();
+  if(left<=0){ stopClock(); expire(); return; }
+  drawClock(Math.ceil(left/1000), left/PLAY_MS);
+}
+function startClock(i){
+  // the deadline is saved, so refreshing or leaving the tab does not buy more time
+  if(state.h!==i||!state.d){ state.h=i; state.d=Date.now()+PLAY_MS; save(); }
+  $('clock').hidden=false; clockTick();
+  if(!clockTimer&&state.d>Date.now()) clockTimer=setInterval(clockTick,200);
+}
+function expire(){
+  // clock hit zero: whatever is typed counts as the guess, an empty box is a delay of game
+  var i=state.res.length; if(i>=TOTAL||state.p!=null) return;
+  var raw=$('guess').value;
+  closeSug(); $('guess').blur();
+  state.res.push(norm(raw)?judge(PUZZLE.holes[i],raw):{g:'Delay of game',k:-1,to:1});
+  state.p=i; save(); render();
+}
+
 function el(tag,cls,text){var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e;}
 function showReveal(hole,r,idx){
+  stopClock(); $('intro').hidden=true; $('q').hidden=false; $('tease').hidden=false;
   $('form').hidden=true; $('hint').hidden=true; $('reveal').hidden=false;
   var s=scoreOf(hole,r), t=tier(s);
   $('shot').className='shot t-'+t;
   $('who').textContent=r.g;
   $('pts').textContent=s;
-  $('vTag').textContent=EMOJI[t]+' '+LABEL[t];
+  $('vTag').textContent=EMOJI[t]+' '+(r.to?'Delay of game':LABEL[t]);
   var txt;
   if(t==='ace') txt=idx===0?'Dead center on the first try. Suspiciously good.':'Dead center. It is always him.';
   else if(r.k>=0) txt=hole.board[r.k][2];
+  else if(r.to) txt='The play clock hit zero. No guess, no points.';
   else txt=hole.board.length?WATER[(idx+day)%WATER.length]:'Not on the board. Nobody else is anywhere near the pin on this one.';
   $('vText').textContent=txt;
   // animate the ball toward the pin
@@ -323,7 +394,7 @@ function showReveal(hole,r,idx){
   var ol=$('board'); ol.textContent='';
   var rows=[[A,100,hole.pin,r.k===-2]];
   hole.board.forEach(function(b,i){rows.push([b[0],b[1],b[2],r.k===i]);});
-  if(r.k===-1) rows.push([r.g,0,'Not on the board',true]);
+  if(r.k===-1) rows.push([r.g,0,r.to?'No guess before the clock ran out':'Not on the board',true]);
   rows.forEach(function(row,i){
     var li=el('li',(i===0?'pinrow':'')+(row[3]?' me':''));
     li.appendChild(el('span','rk',row[1]>0?String(i+1):'-'));
@@ -347,13 +418,23 @@ function render(){
   $('holeNo').textContent='Hole '+(i+1)+' of '+TOTAL;
   $('q').textContent=hole.q;
   $('tease').textContent=hole.tease;
-  if(i<res.length) showReveal(hole,res[i],i);
-  else { $('reveal').hidden=true; $('form').hidden=false; $('hint').hidden=false; $('guess').value=''; closeSug(); }
+  if(i<res.length){ showReveal(hole,res[i],i); return; }
+  $('reveal').hidden=true; closeSug();
+  if(i===0&&!state.s){
+    // nothing is on the clock until they tee off
+    $('holeNo').textContent=TOTAL+' holes'; $('intro').hidden=false;
+    $('q').hidden=true; $('tease').hidden=true; $('form').hidden=true; $('hint').hidden=true; $('clock').hidden=true;
+    return;
+  }
+  $('intro').hidden=true; $('q').hidden=false; $('tease').hidden=false;
+  $('form').hidden=false; $('hint').hidden=false; $('guess').value='';
+  startClock(i);
+  try{ $('guess').focus(); }catch(e){}
 }
 function totals(){ var t=0; state.res.forEach(function(r,i){t+=scoreOf(PUZZLE.holes[i],r);}); return t; }
 function emojis(){ return state.res.map(function(r,i){return EMOJI[tier(scoreOf(PUZZLE.holes[i],r))];}).join(''); }
 function renderCard(){
-  $('game').hidden=true; $('card').hidden=false;
+  stopClock(); $('game').hidden=true; $('card').hidden=false;
   var res=state.res, n=res.length, max=n*100, tot=totals();
   $('scSub').textContent=(RETURNING?'You already played today. ':'')+'Closest to the pin, '+n+' holes.';
   $('scTotal').textContent=tot; $('scMax').textContent=' / '+max; $('scFoot').textContent=tot+' / '+max;
@@ -435,10 +516,12 @@ $('form').addEventListener('submit',function(e){
   e.preventDefault();
   var raw=$('guess').value; if(!norm(raw)) { $('guess').focus(); return; }
   closeSug(); $('guess').blur();
-  var i=state.res.length;
+  var i=state.res.length; if(i>=TOTAL||state.p!=null) return;
+  stopClock();
   state.res.push(judge(PUZZLE.holes[i],raw)); state.p=i; save(); render();
 });
-$('next').addEventListener('click',function(){ state.p=null; save(); render(); window.scrollTo(0,0); });
+$('next').addEventListener('click',function(){ state.p=null; save(); window.scrollTo(0,0); render(); });
+$('start').addEventListener('click',function(){ state.s=1; save(); render(); });
 function copyResult(btn){
   var t=shareText(), box=$('copyBox');
   function fallback(){ box.value=t; box.hidden=false; box.focus(); box.select(); }
@@ -452,6 +535,8 @@ $('share').addEventListener('click',function(){
   copyResult(btn);
 });
 if(!navigator.share){ $('share').hidden=true; $('copy').className='primary'; }
+// coming back to the tab re-syncs the clock straight away
+document.addEventListener('visibilitychange',function(){ if(!document.hidden&&clockTimer) clockTick(); });
 // roll over to the new puzzle if the tab is still open past midnight Pacific
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&pacific()!==TODAY) location.reload(); });
 render();
