@@ -155,7 +155,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <p id="scOut"></p>
   <p class="next-in" id="count"></p>
   <div class="row"><button class="primary" id="share" type="button">Share result</button><button id="copy" type="button">Copy result</button></div>
-  <textarea id="copyBox" rows="3" readonly hidden></textarea>
+  <textarea id="copyBox" rows="8" readonly hidden></textarea>
 </section>
 
 <style>
@@ -376,9 +376,12 @@ function tick(){
   c.appendChild(el('b',null,two(Math.floor(s/3600))+':'+two(Math.floor(s%3600/60))+':'+two(s%60)));
 }
 function shareText(){
-  var t='QB Trivia Daily '+pretty({month:'short',day:'numeric'})+' - '+totals()+'/'+(state.res.length*100)+'\n'+emojis();
-  t+='\n'+SITE;
-  return t;
+  // one line per hole, then the total, then the bare link (Messages turns it into the preview card)
+  var lines=['\uD83C\uDFC8 QB Trivia Daily \u00B7 '+pretty({month:'short',day:'numeric'})];
+  state.res.forEach(function(r,i){ var sc=scoreOf(PUZZLE.holes[i],r); lines.push(EMOJI[tier(sc)]+' Hole '+(i+1)+': '+sc); });
+  lines.push('Total: '+totals()+' / '+(state.res.length*100));
+  lines.push(SITE);
+  return lines.join('\n');
 }
 
 // search dropdown
