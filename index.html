@@ -125,6 +125,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sc .total{font-family:Georgia,serif;font-size:44px;line-height:1;margin:10px 0 2px}
 .sc .total small{font-size:18px;color:var(--muted)}
 .sc .emoji{font-size:26px;letter-spacing:4px;margin:8px 0}
+.sc .legend{margin:0 0 4px}
 .sc .row{display:flex;gap:8px}
 .sc .row button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700}
 .sc .row .primary{background:var(--green);border-color:var(--green);color:var(--on-green)}
@@ -142,6 +143,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <p class="small" id="scSub"></p>
   <div class="total"><span id="scTotal">0</span><small id="scMax"> / 500</small></div>
   <div class="emoji" id="scEmoji" aria-hidden="true"></div>
+  <p class="small legend" id="legend"></p>
   <div class="banner"><div class="lab" id="bnLab"></div><div class="big">Justin Herbert</div><p id="bnBurn"></p></div>
   <table><thead><tr><th>Hole</th><th>You said</th><th>The pin</th><th class="n">Score</th></tr></thead><tbody id="scRows"></tbody><tfoot><tr><td colspan="3">Total</td><td class="n" id="scFoot"></td></tr></tfoot></table>
   <p id="scOut"></p>
@@ -285,7 +287,8 @@ function judge(hole,raw){
 function scoreOf(hole,r){ return r.k===-2?100:(r.k>=0&&hole.board[r.k]?hole.board[r.k][1]:0); }
 function tier(s){ return s>=100?'ace':s>=90?'tap':s>0?'green':'water'; }
 var LABEL={ace:'Hole in one',tap:'Tap-in range',green:'On the green',water:'In the water'};
-var EMOJI={ace:'⛳',tap:'🟢',green:'🟡',water:'💦'};
+var EMOJI={ace:'⛳',tap:'🔥',green:'😐',water:'💩'}; // pin flag, fire, meh face, poop
+var SITE='https://qb-trivia-daily.vercel.app';
 var WATER=['Not on the board. Not even on the same golf course.','Not on the board. That ball is gone.','Not on the board. A bold guess, and a wrong one.'];
 
 function el(tag,cls,text){var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e;}
@@ -295,7 +298,7 @@ function showReveal(hole,r,idx){
   $('shot').className='shot t-'+t;
   $('who').textContent=r.g;
   $('pts').textContent=s;
-  $('vTag').textContent=LABEL[t];
+  $('vTag').textContent=EMOJI[t]+' '+LABEL[t];
   var txt;
   if(t==='ace') txt=idx===0?'Dead center on the first try. Suspiciously good.':'Dead center. It is always him.';
   else if(r.k>=0) txt=hole.board[r.k][2];
@@ -343,6 +346,7 @@ function renderCard(){
   $('scSub').textContent=(RETURNING?'You already played today. ':'')+'Closest to the pin, '+n+' holes.';
   $('scTotal').textContent=tot; $('scMax').textContent=' / '+max; $('scFoot').textContent=tot+' / '+max;
   $('scEmoji').textContent=emojis();
+  $('legend').textContent=EMOJI.ace+' the pin (100)   '+EMOJI.tap+' 90-99   '+EMOJI.green+' 1-89   '+EMOJI.water+' not on the board';
   $('bnLab').textContent='The pin on all '+n+' holes';
   var burn=$('bnBurn');
   burn.textContent=tot===max?'You typed Justin Herbert '+n+' times and scored a perfect '+max+'. You get it.':'If you had just typed "Justin Herbert" '+n+' times in a row, you would have scored '+max+' out of '+max+'. You scored '+tot+'.';
@@ -367,7 +371,7 @@ function tick(){
 }
 function shareText(){
   var t='QB Trivia Daily '+pretty({month:'short',day:'numeric'})+' - '+totals()+'/'+(state.res.length*100)+'\n'+emojis();
-  if(location.protocol==='https:'&&!/claude|anthropic/.test(location.hostname)) t+='\n'+location.origin+location.pathname;
+  t+='\nPlay: '+SITE;
   return t;
 }
 
