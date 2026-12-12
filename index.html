@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QB Trivia Daily</title>
+<meta property="og:title" content="QB Trivia Daily">
+<meta property="og:description" content="Guess the quarterback. Closest to the pin wins. New puzzle every day.">
+<meta name="description" content="Guess the quarterback. Closest to the pin wins. New puzzle every day.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M12 4v26' stroke='%231f5a40' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M13 5l14 5-14 6z' fill='%23b5362b'/%3E%3C/svg%3E">
+<meta name="claude:search" content="QB Trivia Daily is a phone-first daily NFL quarterback trivia game styled like a golf scorecard. Every day there is one puzzle of five stat questions, resetting at midnight Pacific; you type a quarterback, see how close to the pin your guess landed, then get the answer with the stats behind it. Ends with a copyable emoji scorecard, like a Wordle-style daily sports quiz.">
+<style>
+:root{--bg:#f3efe2;--card:#fffdf6;--ink:#1c2b22;--muted:#5f6b62;--green:#1f5a40;--on-green:#fffdf6;--line:#d9d3bf;--red:#b5362b;--gold:#8a6a12;--wash:#ebe6d3}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1d17;--card:#172b23;--ink:#eef0e6;--muted:#a3b0a6;--green:#2f7a58;--on-green:#f4f7ef;--line:#2c4539;--red:#ef7b6c;--gold:#e0b84a;--wash:#1e352b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1,h2,.serif{font-family:Georgia,"Times New Roman",serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.small{font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.mast{text-align:center;padding:6px 0 14px}
+.mast .flag{display:inline-block;width:34px;height:34px}
+.mast h1{margin:4px 0 2px;font-size:30px;letter-spacing:.2px}
+.mast p{margin:0;color:var(--muted);font-size:14px}
+.today{text-align:center;margin:0 0 14px;letter-spacing:.4px}
+</style>
+<header class="mast">
+  <svg class="flag" viewBox="0 0 34 34" aria-hidden="true"><path d="M12 4v26" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13 5l14 5-14 6z" fill="var(--red)"/><ellipse cx="14" cy="30" rx="9" ry="2" fill="var(--green)" opacity=".55"/></svg>
+  <h1>QB Trivia Daily</h1>
+  <p>Guess the quarterback. Closest to the pin wins.</p>
+</header>
+<p class="today small" id="today"></p>
+
+<style>
+.hole-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.hole-head b{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--green)}
+@media (prefers-color-scheme:dark){.hole-head b{color:#7fd0a6}}
+.q{font-family:Georgia,serif;font-size:21px;line-height:1.35;margin:0 0 6px}
+.tease{font-style:italic;margin:0 0 14px}
+.guess{display:flex;gap:8px}
+.guess input{flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.guess button,.next{padding:12px 16px;border-radius:10px;border:0;background:var(--green);color:var(--on-green);font-weight:700}
+.next{width:100%;margin-top:16px}
+.verdict{margin:16px 0 0;padding:12px 14px;border-radius:10px;background:var(--wash);font-size:15px}
+.verdict b{display:block;font-size:12px;letter-spacing:1.2px;text-transform:uppercase}
+.v-ace b{color:var(--green)}.v-green b{color:var(--gold)}.v-water b{color:var(--red)}
+@media (prefers-color-scheme:dark){.v-ace b{color:#7fd0a6}}
+.answer{text-align:center;margin:18px 0 6px}
+.answer .small{letter-spacing:1.4px;text-transform:uppercase}
+.answer .name{font-family:Georgia,serif;font-size:34px;line-height:1.1;margin:2px 0 0;animation:pop .45s ease-out}
+@keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+.receipt{margin:12px 0 0;padding:0;list-style:none;border-top:1px dashed var(--line)}
+.receipt li{padding:9px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.src{margin:8px 0 0}
+</style>
+<main class="card" id="game" aria-live="polite">
+  <div class="hole-head"><b id="holeNo">Hole 1</b><span class="small" id="dayName">Today's puzzle</span></div>
+  <p class="q" id="q">Loading today's quarterbacks...</p>
+  <p class="tease small" id="tease"></p>
+  <form class="guess" id="form" autocomplete="off">
+    <input id="guess" list="qbs" placeholder="Type a quarterback" aria-label="Your guess" enterkeyhint="go">
+    <button type="submit">Guess</button>
+  </form>
+  <datalist id="qbs"></datalist>
+  <div id="reveal" hidden>
+    <div class="verdict" id="verdict"><b id="vTag"></b><span id="vText"></span></div>
+    <div class="answer"><div class="small">The answer</div><div class="name" id="ansName"></div></div>
+    <ul class="receipt" id="receipt"></ul>
+    <p class="src small" id="src"></p>
+    <button class="next" id="next" type="button">Next question</button>
+  </div>
+</main>
+
+<style>
+.sc h2{margin:0 0 4px;font-size:22px}
+.sc table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+.sc th,.sc td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.sc th{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.sc .emoji{font-size:26px;letter-spacing:4px;margin:8px 0}
+.sc .row{display:flex;gap:8px}
+.sc .row button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.sc .row .primary{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.banner{background:#a52a20;color:#fff;border-radius:12px;padding:18px 14px;text-align:center;margin:12px 0}
+.banner .lab{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;opacity:.9}
+.banner .big{font-family:Georgia,serif;font-size:38px;line-height:1.05;text-transform:uppercase;margin:6px 0 10px}
+.banner p{margin:0;font-size:16px;font-weight:600}
+.banner .x{display:block;font-size:13px;font-weight:400;opacity:.9;margin-top:6px}
+.sc textarea{width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+</style>
+<section class="card sc" id="card" hidden>
+  <h2 id="scTitle">Scorecard</h2>
+  <p class="small" id="scSub"></p>
+  <div class="banner"><div class="lab" id="bnLab"></div><div class="big">Justin Herbert</div><p id="bnBurn"></p></div>
+  <div class="emoji" id="scEmoji" aria-hidden="true"></div>
+  <table><thead><tr><th>Hole</th><th>You said</th><th>Result</th><th>Answer</th></tr></thead><tbody id="scRows"></tbody></table>
+  <p id="scOut"></p>
+  <div class="row"><button class="primary" id="copy" type="button">Copy result</button></div>
+  <textarea id="copyBox" rows="3" readonly hidden></textarea>
+</section>
+
+<style>
+.foot{margin-top:18px;text-align:center}
+</style>
+<footer class="foot small">
+  Every stat is real. Season numbers through Dec. 11, 2026; dated stats are labeled.<br>
+  Sources: Pro Football Reference, StatMuse, ESPN, PFF, AP, NFL.com, SI, CBS Sports, NBC Sports. Not affiliated with anyone. Made with love. Mostly.
+</footer>
+</div>
+
+<script>
+var A = 'Justin Herbert';
+var DAYS = [
+ {name:'Day 1', sub:'This season', holes:[
+  {q:'Which quarterback has been sacked more times than anyone else in the NFL this season?',
+   tease:'Totally neutral NFL trivia. No agenda.',
+   close:[['Deshaun Watson','40 sacks. One behind the leader. Agonizingly close.'],['Bryce Young','37 sacks, third in the league.'],['Geno Smith','32 sacks, fourth in the league.'],['Aaron Rodgers','31 sacks, tied for fifth.'],['Tyler Shough','31 sacks, tied for fifth.']],
+   receipt:['41 sacks in 11 games. Most in the NFL.','144 sacks in 45 games under Jim Harbaugh (through Nov. 22). His first four seasons: 133 in 63 games.','Also third in the league in fumbles, with 8.'],
+   src:'Pro Football Reference, StatMuse, AP'},
+  {q:'Who is the only quarterback in the last 40 years to throw an interception AND lose in each of the first seven games of a season?',
+   tease:'A different quarterback this time. Probably.',
+   close:[['Steve DeBerg','The last man to do it, back in 1985. Just outside the window.'],['Dennis Shaw','Did it in 1971. Way outside the window.'],['Norm Snead','Did it in 1961. A pioneer, but outside the window.']],
+   receipt:['A pick and a loss in each of his first 7 games of 2026.','Before him, nobody had done it since Steve DeBerg in 1985.','10 interceptions in those 7 games. He threw 10 total in 2023 and 2024 combined, on 960 attempts.'],
+   src:'Josh Dubow (AP), PFF via Yardbarker'},
+  {q:'Which quarterback had the NFL\'s highest turnover-worthy play rate through the first five weeks of this season?',
+   tease:'Advanced stats now. Wide open field.',
+   close:[['Jalen Hurts','Posted the exact same 6.7% through five weeks in 2024. Right number, wrong season.'],['Carson Wentz','6.4% through five weeks in 2020. In range, wrong season.'],['Mac Jones','6.3% through five weeks in 2023. In range, wrong season.'],['DeShone Kizer','6.3% through five weeks in 2017. In range, wrong season.']],
+   receipt:['6.7% turnover-worthy play rate through Week 5. Highest in the NFL.','13 turnover-worthy plays on 179 dropbacks. Nine came in the fourth quarter, the most in the league by four.','He never topped 2.6% in any of his first six seasons.'],
+   src:'PFF'},
+  {q:'Through five weeks this season, one quarterback ranked dead last in the NFL in QBR, adjusted net yards per attempt AND EPA per play. Who?',
+   tease:'Three categories. Thirty-two teams. Anybody\'s game.',
+   close:[],
+   receipt:['Dead last in QBR and adjusted net yards per attempt through five weeks.','Dead last in EPA per play, at -0.13.','Through nine weeks: a 19 QBR on throws from the pocket. Also dead last.','Career lows in success rate, sack rate, yards per game and passer rating.'],
+   src:'DraftKings Network, SI, ESPN'},
+  {q:'Which quarterback\'s team is the only one in NFL history to start 0-8 the season after winning 11 or more games?',
+   tease:'Last one today. All of NFL history is in play.',
+   close:[['Jim Harbaugh','Played quarterback for the 1-15 Chargers of 2000, the franchise\'s last start this bad. He now coaches this one.'],['Ryan Leaf','Quarterbacked the 1-15 Chargers of 2000, the franchise\'s last start this bad. But that team was not coming off 11 wins.']],
+   receipt:['0-8 to open 2026 after winning 11+ games in 2025. No team in NFL history had ever done that.','The franchise\'s first 0-7 start since 2000.','Along the way, the offense went 37 straight drives without a touchdown.'],
+   src:'ESPN Research, Yardbarker'}
+ ]},
+ {name:'Day 2', sub:'Season and postseason', holes:[
+  {q:'Add up sacks taken and interceptions thrown. Which quarterback has the most in the NFL this season?',
+   tease:'New day. Fresh slate of quarterbacks.',
+   close:[['Deshaun Watson','40 sacks gets him in the neighborhood, but he does not throw enough interceptions to catch up.'],['Bryce Young','37 sacks. Respectable, but not enough interceptions.'],['Kirk Cousins','A league-high 14 interceptions, but he does not take nearly enough sacks.'],['Daniel Jones','Matches him with 13 interceptions, but well short on sacks.']],
+   receipt:['41 sacks + 13 interceptions = 54. Most in the NFL.','First in the league in sacks taken, one off the lead in interceptions.','Season line through 11 games: 8 TD, 13 INT, 73.0 passer rating.'],
+   src:'Pro Football Reference, StatMuse'},
+  {q:'Which quarterback owns the longest streak of starts without multiple touchdown passes by any Chargers quarterback in the last 25 years?',
+   tease:'Could be anyone, really.',
+   close:[['Ryan Leaf','His 12 straight is the all-time franchise record, but that was 1998-2000. Just outside the window.']],
+   receipt:['Nine straight starts without multiple TD passes (as of Nov. 1).','In all of Chargers history, only Ryan Leaf has a longer streak.','Opened 2026 going 1-for-12 with 3 interceptions on throws of 20+ air yards.','Dec. 6 at Tampa Bay: zero touchdowns, two interceptions, four field goals.'],
+   src:'Yardbarker, Kris Rhim (ESPN), SportsGrid'},
+  {q:'Which quarterback threw for the most yards through six NFL seasons of anyone who had not won a playoff game?',
+   tease:'A real head-scratcher.',
+   close:[['Peyton Manning','The only quarterback with more yards through six seasons. Disqualified for winning playoff games.'],['Andy Dalton','0-4 in the playoffs, so the spirit is right. Short on yardage.']],
+   receipt:['24,820 passing yards through six seasons. Only Peyton Manning had more, and he had playoff wins.','Playoff record: 0-3, with 2 TD, 4 INT and 13 sacks.','Stretch that playoff line over 17 games: 0-17 with 11 TD, 23 INT and 74 sacks.','Paid roughly $52 million per season.'],
+   src:'CBS Sports, SI, Pro Football Reference'},
+  {q:'Which quarterback\'s team blew the biggest lead in any NFL playoff game in the last 10 years?',
+   tease:'Surely a new name this time.',
+   close:[['Matt Ryan','Led 28-3 in the Super Bowl and lost. A 25-point lead. Two points short.'],['Deshaun Watson','Led 24-0 in a playoff game and lost (Jan. 2020). Three points short.'],['Warren Moon','Blew a 32-point playoff lead, but in January 1993. Outside the window.'],['Alex Smith','Blew a 28-point playoff lead, but in January 2014. Outside the window.']],
+   receipt:['January 2023: led Jacksonville 27-0 in the first half. Final score: Jaguars 31, Chargers 30.','It was his first career playoff game.','No team has blown a bigger playoff lead since January 2014.'],
+   src:'ESPN, NBC Sports'},
+  {q:'Which quarterback threw 3 interceptions across an entire 17-game regular season, then 4 in the playoff game that followed?',
+   tease:'Final question. Clear your mind of all assumptions.',
+   close:[['Brian Hoyer','Also threw 4 interceptions in a playoff game (Jan. 2016), but without the spotless regular season to set it up.']],
+   receipt:['2024 regular season: 3 interceptions, a league-best 0.6% interception rate.','Wild-card game at Houston: 4 interceptions on 14-of-32 passing.','By EPA per pass play, it ranked 213th of 214 quarterback playoff games over 10 seasons.','His next playoff game: 159 yards, 6 sacks, 3 points.'],
+   src:'NFL.com, ESPN, Sheil Kapadia'}
+ ]}
+];
+var DECOYS = ['Patrick Mahomes','Josh Allen','Joe Burrow','Lamar Jackson','Dak Prescott','Jared Goff','Matthew Stafford','Baker Mayfield','Brock Purdy','Jordan Love','Tua Tagovailoa','Trevor Lawrence','C.J. Stroud','Caleb Williams','Jayden Daniels','Drake Maye','Bo Nix','Sam Darnold','Russell Wilson','Zach Wilson','Jameis Winston','Mark Sanchez','Blake Bortles','Nathan Peterman','Jay Cutler','Philip Rivers','Tom Brady','Eli Manning','Joe Flacco','Kirk Cousins','Daniel Jones'];
+var KEY = 'qb-trivia-daily-v3';
+var TZ = 'America/Los_Angeles';
+var EPOCH = Date.UTC(2026, 11, 12); // Pacific date that shows the first set; sets alternate daily from here
+var $ = function(id){return document.getElementById(id);};
+
+// One puzzle per Pacific calendar day, like Wordle. Nothing on the page hints at other days.
+function pacific(){
+  try{
+    var o={}; new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).forEach(function(x){o[x.type]=x.value;});
+    return o.year+'-'+o.month+'-'+o.day;
+  }catch(e){ var n=new Date(); return n.getFullYear()+'-'+('0'+(n.getMonth()+1)).slice(-2)+'-'+('0'+n.getDate()).slice(-2); }
+}
+function pretty(opts){ try{ opts.timeZone=TZ; return new Intl.DateTimeFormat('en-US',opts).format(new Date()); }catch(e){ return TODAY; } }
+var TODAY = pacific();
+var tp = TODAY.split('-');
+var dayNo = Math.round((Date.UTC(+tp[0], tp[1]-1, +tp[2]) - EPOCH) / 864e5);
+var day = ((dayNo % DAYS.length) + DAYS.length) % DAYS.length;
+var PUZZLE = DAYS[day];
+
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{};}catch(e){return {};}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+var state = load();
+if(state.date!==TODAY || !Array.isArray(state.res) || /[?&]reset\b/.test(location.search)) state={date:TODAY,res:[],p:null};
+
+function norm(s){return String(s).toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();}
+function hit(name,g){var n=norm(name),last=n.split(' ').pop();return g===n||g===last||(g.length>=4&&n.indexOf(g)>-1);}
+function judge(hole,raw){
+  var g=norm(raw);
+  if(hit(A,g)||g==='justin') return {t:'ace',guess:A};
+  for(var i=0;i<hole.close.length;i++){ if(hit(hole.close[i][0],g)) return {t:'green',guess:hole.close[i][0],note:hole.close[i][1]}; }
+  return {t:'water',guess:String(raw).trim().slice(0,40)};
+}
+var LABEL={ace:'Hole in one',green:'On the green',water:'In the water'};
+var EMOJI={ace:'⛳',green:'🟢',water:'💦'};
+var WATER=['Not even on the same golf course.','That ball is gone. Do not go looking for it.','A bold guess. A wrong guess.'];
+
+function showReveal(hole,r,idx,total){
+  $('form').hidden=true; $('reveal').hidden=false;
+  $('verdict').className='verdict v-'+r.t;
+  $('vTag').textContent=LABEL[r.t];
+  var txt;
+  if(r.t==='ace') txt=idx===0?'First try. Suspiciously good.':'Correct. It is always him.';
+  else if(r.t==='green') txt=r.guess+': '+r.note+' Close, but the pin is somewhere else.';
+  else txt='"'+r.guess+'"? '+(hole.close.length?WATER[(idx+day)%WATER.length]:'Nobody else is anywhere near the pin on this one.');
+  $('vText').textContent=txt;
+  $('ansName').textContent=A;
+  var ul=$('receipt'); ul.textContent='';
+  hole.receipt.forEach(function(x){var li=document.createElement('li');li.textContent=x;ul.appendChild(li);});
+  $('src').textContent='Source: '+hole.src;
+  $('next').textContent=idx===total-1?'See scorecard':'Next question';
+}
+function render(){
+  $('today').textContent=pretty({weekday:'long',month:'long',day:'numeric'});
+  var res=state.res, i=res.length, total=PUZZLE.holes.length;
+  // a hole that was answered but not yet advanced past shows its reveal again
+  if(state.p!=null&&state.p<res.length) i=state.p;
+  if(i>=total) return renderCard();
+  $('game').hidden=false; $('card').hidden=true;
+  var hole=PUZZLE.holes[i];
+  $('holeNo').textContent='Hole '+(i+1)+' of '+total;
+  $('q').textContent=hole.q;
+  $('tease').textContent=hole.tease;
+  if(i<res.length) showReveal(hole,res[i],i,total);
+  else { $('reveal').hidden=true; $('form').hidden=false; $('guess').value=''; }
+}
+function renderCard(){
+  $('game').hidden=true; $('card').hidden=false;
+  var res=state.res, n=res.length;
+  var aces=res.filter(function(r){return r.t==='ace';}).length;
+  $('scTitle').textContent='Today\'s scorecard';
+  $('scSub').textContent=aces+' of '+n+' correct. '+n+' questions, 1 answer.';
+  $('bnLab').textContent='The correct answer to all '+n+' questions';
+  var burn=$('bnBurn'); burn.textContent=aces===n?'You typed Justin Herbert '+n+' times and went '+n+' for '+n+'. You get it.':'If you had just typed "Justin Herbert" '+n+' times in a row, you would have gone '+n+' for '+n+'. You went '+aces+' for '+n+'.';
+  var x=document.createElement('span'); x.className='x'; x.textContent=n+' questions about the worst of the worst. One name. Every time.'; burn.appendChild(x);
+  $('scEmoji').textContent=res.map(function(r){return EMOJI[r.t];}).join('');
+  var tb=$('scRows'); tb.textContent='';
+  res.forEach(function(r,i){
+    var tr=document.createElement('tr');
+    [String(i+1),r.guess,LABEL[r.t],A].forEach(function(v){var td=document.createElement('td');td.textContent=v;tr.appendChild(td);});
+    tb.appendChild(tr);
+  });
+  $('scOut').textContent='New puzzle at midnight Pacific. Five completely different quarterbacks, we promise.';
+  $('copyBox').hidden=true; $('copy').textContent='Copy result';
+}
+function shareText(){
+  var res=state.res, aces=res.filter(function(r){return r.t==='ace';}).length;
+  var t='QB Trivia Daily - '+pretty({month:'short',day:'numeric'})+'\n'+res.map(function(r){return EMOJI[r.t];}).join('')+'\nI got '+aces+'/'+res.length+'. You will not believe who it was.';
+  if(location.protocol==='https:'&&!/claude|anthropic/.test(location.hostname)) t+='\n'+location.origin+location.pathname;
+  return t;
+}
+
+$('form').addEventListener('submit',function(e){
+  e.preventDefault();
+  var raw=$('guess').value; if(!norm(raw)) { $('guess').focus(); return; }
+  var i=state.res.length;
+  state.res.push(judge(PUZZLE.holes[i],raw)); state.p=i; save(); render();
+});
+$('next').addEventListener('click',function(){ state.p=null; save(); render(); window.scrollTo(0,0); });
+$('copy').addEventListener('click',function(){
+  var t=shareText(), box=$('copyBox');
+  function fallback(){ box.value=t; box.hidden=false; box.focus(); box.select(); }
+  try{ navigator.clipboard.writeText(t).then(function(){ $('copy').textContent='Copied'; },fallback); }catch(e){ fallback(); }
+});
+// roll over to the new puzzle if the tab is still open past midnight Pacific
+document.addEventListener('visibilitychange',function(){ if(!document.hidden&&pacific()!==TODAY) location.reload(); });
+
+(function(){
+  var seen={}, dl=$('qbs'), names=[A];
+  DAYS.forEach(function(d){d.holes.forEach(function(h){h.close.forEach(function(c){names.push(c[0]);});});});
+  names.concat(DECOYS).sort().forEach(function(n){ if(seen[n]) return; seen[n]=1; var o=document.createElement('option'); o.value=n; dl.appendChild(o); });
+})();
+render();
+</script>
+</body>
+</html>
