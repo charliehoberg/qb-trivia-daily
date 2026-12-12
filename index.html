@@ -94,6 +94,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .banner .big{font-family:Georgia,serif;font-size:38px;line-height:1.05;text-transform:uppercase;margin:6px 0 10px}
 .banner p{margin:0;font-size:16px;font-weight:600}
 .banner .x{display:block;font-size:13px;font-weight:400;opacity:.9;margin-top:6px}
+.sc .next-in{font-family:Georgia,serif;font-size:18px;margin:4px 0 14px}
+.sc .next-in b{font-variant-numeric:tabular-nums}
 .sc textarea{width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
 </style>
 <section class="card sc" id="card" hidden>
@@ -103,7 +105,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="emoji" id="scEmoji" aria-hidden="true"></div>
   <table><thead><tr><th>Hole</th><th>You said</th><th>Result</th><th>Answer</th></tr></thead><tbody id="scRows"></tbody></table>
   <p id="scOut"></p>
-  <div class="row"><button class="primary" id="copy" type="button">Copy result</button></div>
+  <p class="next-in" id="count"></p>
+  <div class="row"><button class="primary" id="share" type="button">Share result</button><button id="copy" type="button">Copy result</button></div>
   <textarea id="copyBox" rows="3" readonly hidden></textarea>
 </section>
 
@@ -188,16 +191,32 @@ function pacific(){
   }catch(e){ var n=new Date(); return n.getFullYear()+'-'+('0'+(n.getMonth()+1)).slice(-2)+'-'+('0'+n.getDate()).slice(-2); }
 }
 function pretty(opts){ try{ opts.timeZone=TZ; return new Intl.DateTimeFormat('en-US',opts).format(new Date()); }catch(e){ return TODAY; } }
+function untilReset(){
+  try{ var o={}; new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date()).forEach(function(x){o[x.type]=+x.value;});
+    return 86400-((o.hour%24)*3600+o.minute*60+o.second); }catch(e){ return null; }
+}
+function two(n){return (n<10?'0':'')+n;}
 var TODAY = pacific();
 var tp = TODAY.split('-');
 var dayNo = Math.round((Date.UTC(+tp[0], tp[1]-1, +tp[2]) - EPOCH) / 864e5);
 var day = ((dayNo % DAYS.length) + DAYS.length) % DAYS.length;
 var PUZZLE = DAYS[day];
 
-function load(){try{return JSON.parse(localStorage.getItem(KEY))||{};}catch(e){return {};}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+// Progress is kept in this browser (localStorage, mirrored to a cookie) so a finished puzzle stays finished until the next reset.
+function load(){
+  var raw=null;
+  try{raw=localStorage.getItem(KEY);}catch(e){}
+  if(!raw){ try{ var m=document.cookie.match(/(?:^|; )qbtd=([^;]*)/); if(m) raw=decodeURIComponent(m[1]); }catch(e){} }
+  try{return JSON.parse(raw)||{};}catch(e){return {};}
+}
+function save(){
+  var raw=JSON.stringify(state);
+  try{localStorage.setItem(KEY,raw);}catch(e){}
+  try{document.cookie='qbtd='+encodeURIComponent(raw)+'; max-age=172800; path=/; SameSite=Lax';}catch(e){}
+}
 var state = load();
-if(state.date!==TODAY || !Array.isArray(state.res) || /[?&]reset\b/.test(location.search)) state={date:TODAY,res:[],p:null};
+if(state.date!==TODAY || !Array.isArray(state.res)) state={date:TODAY,res:[],p:null};
+var RETURNING = state.res.length>=PUZZLE.holes.length && state.p==null;
 
 function norm(s){return String(s).toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();}
 function hit(name,g){var n=norm(name),last=n.split(' ').pop();return g===n||g===last||(g.length>=4&&n.indexOf(g)>-1);}
@@ -245,7 +264,7 @@ function renderCard(){
   var res=state.res, n=res.length;
   var aces=res.filter(function(r){return r.t==='ace';}).length;
   $('scTitle').textContent='Today\'s scorecard';
-  $('scSub').textContent=aces+' of '+n+' correct. '+n+' questions, 1 answer.';
+  $('scSub').textContent=(RETURNING?'You already played today. ':'')+aces+' of '+n+' correct. '+n+' questions, 1 answer.';
   $('bnLab').textContent='The correct answer to all '+n+' questions';
   var burn=$('bnBurn'); burn.textContent=aces===n?'You typed Justin Herbert '+n+' times and went '+n+' for '+n+'. You get it.':'If you had just typed "Justin Herbert" '+n+' times in a row, you would have gone '+n+' for '+n+'. You went '+aces+' for '+n+'.';
   var x=document.createElement('span'); x.className='x'; x.textContent=n+' questions about the worst of the worst. One name. Every time.'; burn.appendChild(x);
@@ -256,12 +275,21 @@ function renderCard(){
     [String(i+1),r.guess,LABEL[r.t],A].forEach(function(v){var td=document.createElement('td');td.textContent=v;tr.appendChild(td);});
     tb.appendChild(tr);
   });
-  $('scOut').textContent='New puzzle at midnight Pacific. Five completely different quarterbacks, we promise.';
+  $('scOut').textContent='Come back tomorrow for five completely different quarterbacks.';
+  tick(); if(!timer) timer=setInterval(tick,1000);
   $('copyBox').hidden=true; $('copy').textContent='Copy result';
+}
+var timer=null;
+function tick(){
+  if(pacific()!==TODAY){ location.reload(); return; }
+  var s=untilReset(), el=$('count'); el.textContent='';
+  if(s==null){ el.textContent='Next puzzle at midnight Pacific.'; return; }
+  el.appendChild(document.createTextNode('Next puzzle in '));
+  var b=document.createElement('b'); b.textContent=two(Math.floor(s/3600))+':'+two(Math.floor(s%3600/60))+':'+two(s%60); el.appendChild(b);
 }
 function shareText(){
   var res=state.res, aces=res.filter(function(r){return r.t==='ace';}).length;
-  var t='QB Trivia Daily - '+pretty({month:'short',day:'numeric'})+'\n'+res.map(function(r){return EMOJI[r.t];}).join('')+'\nI got '+aces+'/'+res.length+'. You will not believe who it was.';
+  var t='QB Trivia Daily '+pretty({month:'short',day:'numeric'})+' - '+aces+'/'+res.length+'\n'+res.map(function(r){return EMOJI[r.t];}).join('');
   if(location.protocol==='https:'&&!/claude|anthropic/.test(location.hostname)) t+='\n'+location.origin+location.pathname;
   return t;
 }
@@ -273,11 +301,19 @@ $('form').addEventListener('submit',function(e){
   state.res.push(judge(PUZZLE.holes[i],raw)); state.p=i; save(); render();
 });
 $('next').addEventListener('click',function(){ state.p=null; save(); render(); window.scrollTo(0,0); });
-$('copy').addEventListener('click',function(){
+function copyResult(btn){
   var t=shareText(), box=$('copyBox');
   function fallback(){ box.value=t; box.hidden=false; box.focus(); box.select(); }
-  try{ navigator.clipboard.writeText(t).then(function(){ $('copy').textContent='Copied'; },fallback); }catch(e){ fallback(); }
+  try{ navigator.clipboard.writeText(t).then(function(){ btn.textContent='Copied'; setTimeout(function(){btn.textContent=btn.id==='share'?'Share result':'Copy result';},1800); },fallback); }catch(e){ fallback(); }
+}
+$('copy').addEventListener('click',function(){ copyResult(this); });
+$('share').addEventListener('click',function(){
+  var btn=this;
+  // phones get the native share sheet (straight into Messages); everything else copies
+  if(navigator.share){ try{ navigator.share({text:shareText()}).catch(function(e){ if(!e||e.name!=='AbortError') copyResult(btn); }); return; }catch(e){} }
+  copyResult(btn);
 });
+if(!navigator.share){ $('share').hidden=true; $('copy').className='primary'; }
 // roll over to the new puzzle if the tab is still open past midnight Pacific
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&pacific()!==TODAY) location.reload(); });
 
